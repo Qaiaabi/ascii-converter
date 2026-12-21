@@ -3,6 +3,8 @@ import shutil
 import math
 import uuid
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import cv2
@@ -10,6 +12,11 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from .config import WIDTH, HEIGHT, ASCII_CHARS, CRF, PRESET
+
+
+class ConversionCancelledError(Exception):
+    """Raised when the user requests cancellation of an active conversion."""
+
 
 
 CHARSETS = {
@@ -94,6 +101,7 @@ def convert_video(
     fps=24,
     charset_name="Standard",
     progress_callback=None,
+    cancel_event=None,
 ):
     """Convert a source video to a color ASCII MP4.
 
@@ -161,11 +169,16 @@ def convert_video(
         )
 
         while True:
+            if cancel_event is not None and cancel_event.is_set():
+                raise ConversionCancelledError("Konversi dibatalkan oleh pengguna.")
+
             success, frame = cap.read()
             if not success:
                 break
 
             if frame_index >= next_sample:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise ConversionCancelledError("Konversi dibatalkan oleh pengguna.")
                 ascii_frame = render_ascii_frame(frame, columns, charset, font_path)
                 try:
                     process.stdin.write(ascii_frame.tobytes())
@@ -179,8 +192,15 @@ def convert_video(
                     progress_callback(percent)
             frame_index += 1
 
+        if cancel_event is not None and cancel_event.is_set():
+            raise ConversionCancelledError("Konversi dibatalkan oleh pengguna.")
+
         process.stdin.close()
-        return_code = process.wait()
+        while process.poll() is None:
+            if cancel_event is not None and cancel_event.is_set():
+                raise ConversionCancelledError("Konversi dibatalkan oleh pengguna.")
+            time.sleep(0.1)
+        return_code = process.returncode
         stderr_file.seek(0)
         stderr_output = stderr_file.read().decode("utf-8", errors="replace")
 
@@ -197,8 +217,13 @@ def convert_video(
 
     except Exception:
         if process is not None and process.poll() is None:
-            process.kill()
-            process.wait()
+            # Terminate FFmpeg cleanly first; force-kill only if it does not exit.
+            process.terminate()
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
         raise
     finally:
         cap.release()

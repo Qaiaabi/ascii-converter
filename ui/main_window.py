@@ -64,21 +64,30 @@ class ConversionWorker(QThread):
     progress = Signal(int)
     completed = Signal(str)
     failed = Signal(str)
+    cancelled = Signal()
 
     def __init__(self, source, destination, density, fps, charset):
         super().__init__()
         self.source, self.destination = source, destination
         self.density, self.fps, self.charset = density, fps, charset
+        import threading
+        self.cancel_event = threading.Event()
+
+    def request_cancel(self):
+        self.cancel_event.set()
 
     def run(self):
         try:
-            from core.converter import convert_video
+            from core.converter import convert_video, ConversionCancelledError
             result = convert_video(
                 input_path=self.source, output_path=self.destination,
                 columns=self.density, fps=self.fps, charset_name=self.charset,
-                progress_callback=self.progress.emit
+                progress_callback=self.progress.emit,
+                cancel_event=self.cancel_event,
             )
             self.completed.emit(str(result))
+        except ConversionCancelledError:
+            self.cancelled.emit()
         except Exception as exc:
             self.failed.emit(str(exc))
 
@@ -146,6 +155,8 @@ class MainWindow(QMainWindow):
         self.source_video = None
         self.temporary_download = False
         self.download_worker = None
+        self._close_when_workers_done = False
+        self._exit_after_cancel = False
         self.library = []
         self.setWindowTitle(f"ASCII Converter · v{APP_VERSION}")
         self.setWindowIcon(QIcon(str(ROOT / "assets" / "logo.svg")))
@@ -515,6 +526,13 @@ class MainWindow(QMainWindow):
         self.convert_button.setEnabled(False)
         render_layout.addWidget(self.convert_button)
 
+        self.cancel_convert_button = QPushButton("■  CANCEL CONVERSION")
+        self.cancel_convert_button.setObjectName("secondaryButton")
+        self.cancel_convert_button.setMinimumHeight(38)
+        self.cancel_convert_button.setEnabled(False)
+        self.cancel_convert_button.clicked.connect(self.cancel_conversion)
+        render_layout.addWidget(self.cancel_convert_button)
+
         render_hint = QLabel("Tip: higher density creates more character detail and may take longer to render.")
         render_hint.setObjectName("muted")
         render_hint.setWordWrap(True)
@@ -858,6 +876,7 @@ class MainWindow(QMainWindow):
         fps = int(self.fps_combo.currentText())
         charset = self.charset_combo.currentText()
         self.convert_button.setEnabled(False)
+        self.cancel_convert_button.setEnabled(True)
         self.youtube_button.setEnabled(False)
         self.progress.setValue(0)
         self.progress.setFormat("CONVERTING · %p%")
@@ -866,10 +885,27 @@ class MainWindow(QMainWindow):
         self.worker.progress.connect(self.progress.setValue)
         self.worker.completed.connect(self.conversion_finished)
         self.worker.failed.connect(self.conversion_failed)
+        self.worker.cancelled.connect(self.conversion_cancelled)
         self.worker.start()
+
+    def cancel_conversion(self):
+        if self.worker and self.worker.isRunning():
+            self.cancel_convert_button.setEnabled(False)
+            self.progress.setFormat("CANCELLING CONVERSION · %p%")
+            self.engine_status.setText("●  CANCELLING")
+            self.worker.request_cancel()
+
+    def conversion_cancelled(self):
+        self.convert_button.setEnabled(bool(self.source_video and self.source_video.exists()))
+        self.cancel_convert_button.setEnabled(False)
+        self.youtube_button.setEnabled(True)
+        self.cleanup_temporary_download()
+        self.progress.setFormat("CONVERSION CANCELLED")
+        self.engine_status.setText("●  ENGINE READY")
 
     def conversion_finished(self, output_path):
         self.convert_button.setEnabled(True)
+        self.cancel_convert_button.setEnabled(False)
         self.youtube_button.setEnabled(True)
         self.cleanup_temporary_download()
         self.progress.setValue(100)
@@ -885,6 +921,7 @@ class MainWindow(QMainWindow):
 
     def conversion_failed(self, error):
         self.convert_button.setEnabled(True)
+        self.cancel_convert_button.setEnabled(False)
         self.youtube_button.setEnabled(True)
         self.cleanup_temporary_download()
         self.progress.setFormat("CONVERSION FAILED")
@@ -1070,14 +1107,118 @@ class MainWindow(QMainWindow):
         self.apply_theme()
         QMessageBox.information(self, "Reset complete", "Default settings restored.")
 
+
+
+    def _finish_close_when_workers_done(self):
+        if not self._close_when_workers_done:
+            return
+
+        active_workers = [
+            worker
+            for worker in (self.worker, self.download_worker)
+            if worker is not None and worker.isRunning()
+        ]
+        if not active_workers:
+            self._close_when_workers_done = False
+            self._exit_after_cancel = False
+            self.close()
+
     def closeEvent(self, event):
+        conversion_active = self.worker is not None and self.worker.isRunning()
+        download_active = (
+            self.download_worker is not None
+            and self.download_worker.isRunning()
+        )
+
+        if conversion_active:
+            dialog = QMessageBox(self)
+            dialog.setWindowTitle("Conversion is still running")
+            dialog.setText("A video is currently being converted.")
+            dialog.setInformativeText(
+                "Choose whether to wait, cancel the conversion and exit, "
+                "or keep the application open."
+            )
+            wait_button = dialog.addButton(
+                "Wait, then Exit", QMessageBox.ButtonRole.AcceptRole
+            )
+            cancel_button = dialog.addButton(
+                "Cancel Conversion & Exit", QMessageBox.ButtonRole.DestructiveRole
+            )
+            continue_button = dialog.addButton(
+                "Continue Converting", QMessageBox.ButtonRole.RejectRole
+            )
+            dialog.setDefaultButton(continue_button)
+            dialog.exec()
+            clicked = dialog.clickedButton()
+
+            if clicked not in (wait_button, cancel_button):
+                event.ignore()
+                return
+
+            event.ignore()
+            self._close_when_workers_done = True
+
+            if clicked == cancel_button:
+                self._exit_after_cancel = True
+                self.cancel_conversion()
+            else:
+                self._exit_after_cancel = False
+
+            try:
+                self.worker.finished.disconnect(
+                    self._finish_close_when_workers_done
+                )
+            except (TypeError, RuntimeError):
+                pass
+            self.worker.finished.connect(
+                self._finish_close_when_workers_done
+            )
+            self.engine_status.setText(
+                "●  CANCELLING BEFORE EXIT"
+                if clicked == cancel_button
+                else "●  FINISHING CONVERSION BEFORE EXIT"
+            )
+            return
+
+        if download_active:
+            dialog = QMessageBox(self)
+            dialog.setWindowTitle("Download is still running")
+            dialog.setText("A YouTube download is currently in progress.")
+            dialog.setInformativeText(
+                "Wait for the download to finish before closing, "
+                "or keep the application open."
+            )
+            wait_button = dialog.addButton(
+                "Wait, then Exit", QMessageBox.ButtonRole.AcceptRole
+            )
+            continue_button = dialog.addButton(
+                "Continue Downloading", QMessageBox.ButtonRole.RejectRole
+            )
+            dialog.setDefaultButton(continue_button)
+            dialog.exec()
+
+            if dialog.clickedButton() != wait_button:
+                event.ignore()
+                return
+
+            event.ignore()
+            self._close_when_workers_done = True
+            try:
+                self.download_worker.finished.disconnect(
+                    self._finish_close_when_workers_done
+                )
+            except (TypeError, RuntimeError):
+                pass
+            self.download_worker.finished.connect(
+                self._finish_close_when_workers_done
+            )
+            self.engine_status.setText("●  FINISHING DOWNLOAD BEFORE EXIT")
+            return
+
         self.player.stop()
+
         if hasattr(self, "source_player"):
             self.source_player.stop()
-        if self.wallpaper_backend.is_running:
-            self.stop_wallpaper(show_message=False)
-        if self.worker and self.worker.isRunning():
-            self.worker.wait()
-        if self.download_worker and self.download_worker.isRunning():
-            self.download_worker.wait()
+
+        # Keep independent mpvpaper process running.
         event.accept()
