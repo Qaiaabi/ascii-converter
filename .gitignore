@@ -31,4 +31,3 @@ config/.desktop-theme-sample.png
 .DS_Store
 Thumbs.db
 *.log
-.ascii-converter-root
