@@ -1,7 +1,5 @@
-from pathlib import Path
-
-from core.converter import CHARSETS, find_font
 from backends.base import WallpaperBackend
+from core.converter import CHARSETS
 
 
 def test_expected_charsets_exist():
@@ -16,14 +14,9 @@ def test_linux_backend_implements_contract():
     assert backend.is_running is False
 
 
-def test_windows_backend_reports_not_implemented():
-    from backends.windows.wallpaper import WindowsWallpaperBackend
-    from backends.base import BackendUnavailableError
+def test_windows_engine_implements_contract():
+    from backends.windows.engine import WindowsWallpaperEngine
 
-    backend = WindowsWallpaperBackend()
-    try:
-        backend.start(Path("nonexistent.mp4"))
-    except BackendUnavailableError as exc:
-        assert "not implemented" in str(exc).lower()
-    else:
-        raise AssertionError("Windows backend must clearly report unsupported live wallpaper")
+    engine = WindowsWallpaperEngine()
+    assert isinstance(engine, WallpaperBackend)
+    assert engine.is_running is False

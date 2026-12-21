@@ -13,7 +13,7 @@ def create_wallpaper_backend():
         from .linux.wallpaper import LinuxWallpaperBackend
         return LinuxWallpaperBackend()
     if sys.platform == "win32":
-        from .windows.wallpaper import WindowsWallpaperBackend
+        from .windows.client import WindowsWallpaperBackend
         return WindowsWallpaperBackend()
     raise BackendUnavailableError(
         f"Wallpaper integration is not supported on platform: {sys.platform}"

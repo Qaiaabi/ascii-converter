@@ -31,3 +31,8 @@ config/.desktop-theme-sample.png
 .DS_Store
 Thumbs.db
 *.log
+
+# Secrets
+.env
+.env.*
+!.env.example
