@@ -1,0 +1,11 @@
+[project]
+name = "ascii-converter"
+version = "1.0.0a3"
+description = "Cross-platform desktop application for creating ASCII video wallpapers"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

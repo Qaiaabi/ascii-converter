@@ -1,0 +1,7 @@
+ASCII CONVERTER v3 — VISUAL FIX
+
+Main fix: removed the global QWidget background fill that was painting opaque rectangles behind QLabel text. Labels and generic child widgets are now transparent by default; actual panels, cards, lists, inputs, and the main content retain explicit backgrounds.
+
+Also aligned list selection and button colors with the Hu Tao Red and Cyber Purple palettes.
+
+Update: replace the project with this archive, then recreate .venv and install requirements.txt as before.
