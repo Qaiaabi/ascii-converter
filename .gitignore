@@ -20,10 +20,14 @@ dist/
 # Local app data and media
 input/*
 !input/.gitkeep
+
 output/*
 !output/.gitkeep
+!output/Sample1\ \(Red\ Eye\).mp4
+
 config/settings.json
 config/.desktop-theme-sample.png
+
 
 # IDE / OS
 .vscode/
