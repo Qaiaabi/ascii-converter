@@ -1,3 +1,8 @@
+
+import sys
+
+import pytest
+
 from backends.base import WallpaperBackend
 from core.converter import CHARSETS
 
@@ -14,6 +19,10 @@ def test_linux_backend_implements_contract():
     assert backend.is_running is False
 
 
+@pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="Windows wallpaper engine can only be tested on Windows.",
+)
 def test_windows_engine_implements_contract():
     from backends.windows.engine import WindowsWallpaperEngine
 
