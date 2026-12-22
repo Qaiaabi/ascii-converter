@@ -1,1 +1,0 @@
-"""Linux wallpaper integration."""
