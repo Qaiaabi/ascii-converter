@@ -1,0 +1,247 @@
+## Quick Start — Windows
+
+This guide explains how to install and run ASCII Converter on Windows 10 or Windows 11 (64-bit), including the Windows multi-monitor live wallpaper backend.
+
+### 1. System Requirements
+
+Make sure you have:
+
+- Windows 10 or Windows 11 (64-bit).
+- Python 3.10 or newer (64-bit).
+- Git for Windows.
+- FFmpeg.
+- MPV (required for live wallpaper).
+- 7-Zip (to extract the MPV archive).
+
+**Download the required tools:**
+
+| Software | Download |
+|---|---|
+| Python | https://www.python.org/downloads/windows/ |
+| Git | https://git-scm.com/downloads/win |
+| 7-Zip | https://www.7-zip.org/ |
+| FFmpeg | https://www.gyan.dev/ffmpeg/builds/ |
+
+### 2. Install FFmpeg
+
+Open PowerShell and run:
+
+```powershell
+winget install --id Gyan.FFmpeg.Shared -e
+```
+
+After installation, close PowerShell and open a new window.
+
+Verify that FFmpeg is available:
+
+```powershell
+ffmpeg -version
+```
+
+If the command displays FFmpeg version information, the installation is successful.
+
+### 3. Download and Install MPV
+
+MPV is required by the Windows live wallpaper backend.
+
+Download the following 64-bit build:
+
+**[Download mpv-x86_64-20261221-git-af4a2cd749.7z](https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-21-af4a2cd749/mpv-x86_64-20261221-git-af4a2cd749.7z)**
+
+This is the standard x86_64 build, not the CPU-specific x86_64-v3 build.
+
+Follow these steps:
+
+1. Install 7-Zip if it is not already installed.
+2. Right-click the downloaded `.7z` archive.
+3. Select **7-Zip → Extract to...**.
+4. Open the extracted folder.
+5. Create this directory if it does not exist:
+
+```powershell
+New-Item -ItemType Directory -Force -Path "C:\Apps\mpv"
+```
+
+6. Copy the contents of the extracted MPV folder into:
+
+```text
+C:\Apps\mpv\
+```
+
+Make sure the executable is located exactly here:
+
+```text
+C:\Apps\mpv\mpv.exe
+```
+
+**Important:** Do not leave `mpv.exe` inside an additional nested folder.
+
+Verify the installation:
+
+```powershell
+Test-Path "C:\Apps\mpv\mpv.exe"
+```
+
+The expected result is:
+
+```text
+True
+```
+
+Then verify MPV:
+
+```powershell
+& "C:\Apps\mpv\mpv.exe" --version
+```
+
+### 4. Clone the Repository
+
+Open PowerShell and navigate to the directory where you want to install the project.
+
+For example:
+
+```powershell
+cd "$HOME\Projects"
+```
+
+Clone the repository:
+
+```powershell
+git clone https://github.com/Qaiaabi/ascii-converter.git
+```
+
+Enter the project directory:
+
+```powershell
+cd ascii-converter
+```
+
+### 5. Create a Python Virtual Environment
+
+Create the virtual environment:
+
+```powershell
+py -m venv .venv
+```
+
+Upgrade pip:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+```
+
+### 6. Install Python Dependencies
+
+Install all required Python packages:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+The dependencies include:
+
+- PySide6
+- OpenCV
+- NumPy
+- Pillow
+- yt-dlp
+
+Wait until pip finishes installing all packages.
+
+### 7. Launch ASCII Converter
+
+Run the application using the provided PowerShell launcher:
+
+```powershell
+.\run.ps1
+```
+
+If PowerShell blocks script execution, run this command in the same PowerShell window first:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+Then launch the application again:
+
+```powershell
+.\run.ps1
+```
+
+### 8. Enable Windows Live Wallpaper
+
+After launching ASCII Converter:
+
+1. Open the wallpaper section.
+2. Select a converted video or an available video file.
+3. Apply the video as your live wallpaper.
+4. The Windows wallpaper service will start automatically when needed.
+5. The wallpaper can continue running after the main application window is closed.
+
+The Windows backend uses MPV to render wallpaper video independently on each connected monitor.
+
+**MPV executable lookup:**
+
+The application checks for MPV in the system `PATH` first. If it is not found, it checks:
+
+```text
+C:\Apps\mpv\mpv.exe
+```
+
+### 9. Troubleshooting
+
+**Python command is not recognized**
+
+Make sure Python is installed and the Python Launcher (`py`) is available.
+
+Check:
+
+```powershell
+py --version
+```
+
+**FFmpeg command is not recognized**
+
+Open a new PowerShell window after installing FFmpeg.
+
+Check:
+
+```powershell
+ffmpeg -version
+```
+
+**MPV was not found**
+
+Verify that this file exists:
+
+```text
+C:\Apps\mpv\mpv.exe
+```
+
+Run:
+
+```powershell
+Test-Path "C:\Apps\mpv\mpv.exe"
+```
+
+**Python dependencies are missing**
+
+Run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+**Wallpaper service did not start**
+
+Check the service log:
+
+```text
+%APPDATA%\ASCII Converter\logs\wallpaper-service.log
+```
+
+---
+
+**Installation complete!**
+
+ASCII Converter is now ready to run on Windows.
