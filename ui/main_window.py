@@ -477,7 +477,7 @@ class MainWindow(QMainWindow):
         form.setLabelAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
 
         self.density_slider = QSlider(Qt.Orientation.Horizontal)
-        self.density_slider.setRange(40, 300)
+        self.density_slider.setRange(40, 500)
         self.density_slider.setSingleStep(10)
         self.density_slider.valueChanged.connect(
             lambda value: self.density_value.setText(str(value))
@@ -595,7 +595,7 @@ class MainWindow(QMainWindow):
         defaults, defaults_layout = self.card("DEFAULT CONVERSION SETTINGS")
         form = QFormLayout()
         self.default_density = QSpinBox()
-        self.default_density.setRange(40, 300)
+        self.default_density.setRange(40, 500)
         self.default_fps = QComboBox()
         self.default_fps.addItems(["15", "24", "30", "60"])
         self.default_charset = QComboBox()
