@@ -51,6 +51,23 @@ def find_font():
     )
 
 
+def enhance_saturation_adaptive(rgb, strength=0.5):
+    """Boost less-saturated colors while preserving hue and value."""
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV).astype(np.float32)
+
+    saturation = hsv[:, :, 1] / 255.0
+    hsv[:, :, 1] = np.clip(
+        saturation * (1.0 + strength * (1.0 - saturation)),
+        0.0,
+        1.0,
+    ) * 255.0
+
+    return cv2.cvtColor(
+        hsv.astype(np.uint8),
+        cv2.COLOR_HSV2RGB,
+    )
+
+
 def render_ascii_frame(frame, columns, charset, font):
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
@@ -73,6 +90,8 @@ def render_ascii_frame(frame, columns, charset, font):
         len(charset) - 1,
     ).astype(np.int32)
 
+    color_small = enhance_saturation_adaptive(small, strength=0.5)
+
     font_size = max(5, int(cell_height * 0.78))
     selected_font = ImageFont.truetype(font, font_size)
 
@@ -82,7 +101,7 @@ def render_ascii_frame(frame, columns, charset, font):
     for y in range(rows):
         for x in range(columns):
             char = charset[indices[y, x]]
-            color = tuple(int(c) for c in small[y, x])
+            color = tuple(int(c) for c in color_small[y, x])
 
             draw.text(
                 (round(x * cell_width), round(y * cell_height)),
