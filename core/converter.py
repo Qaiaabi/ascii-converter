@@ -21,7 +21,7 @@ class ConversionCancelledError(Exception):
 
 CHARSETS = {
     "Standard": ASCII_CHARS,
-    "Dense": " .'`^,:;Il!i~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
+    "Dense": "`1234567890-=~!@#$%^&*()_+qwertyuiop[]asdfghjkl;'zxcvbnm,./ZXCVBNM<>?ASDFGHJKL:QWERTYUIOP}{\|`",
     "Minimal": " .:-=+*#%@",
     "Binary": " 01",
     "Blocks": " ░▒▓█",
